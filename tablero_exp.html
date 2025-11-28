@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tablero Expandido</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+  <div class="header-expandido">TABLERO</div>
+
+  <div id="bingo-expandido" class="grid-expandido"></div>
+
+  <script>
+    // evitar duplicados: codigo 
+    const mostrados = new Map();
+
+    //(B I N G O)
+    const columnasCont = {};
+    const grid = document.getElementById("bingo-expandido");
+    ["B","I","N","G","O"].forEach(letra => {
+        const col = document.createElement("div");
+        col.classList.add("columna-expandida");
+
+        const titulo = document.createElement("div");
+        titulo.classList.add("titulo-columna");
+        titulo.textContent = letra;
+        col.appendChild(titulo);
+
+        // contenedor para bolitas
+        const contBol = document.createElement("div");
+        contBol.classList.add("contenedor-bolitas");
+        col.appendChild(contBol);
+
+        columnasCont[letra] = contBol;
+        grid.appendChild(col);
+    });
+
+    //Crear/mostrar/quitar bolitas
+    function crearBolitaEnCol(letra, codigo) {
+        if (mostrados.has(codigo)) {
+            // si existe, asegurarse marcada
+            const el = mostrados.get(codigo);
+            el.classList.add("marcada");
+            return;
+        }
+        const cont = columnasCont[letra];
+        if (!cont) return;
+
+        const bol = document.createElement("div");
+        bol.classList.add("bolita", "marcada"); 
+        bol.textContent = codigo.split("-")[1]; 
+        bol.dataset.codigo = codigo;
+
+        
+        cont.appendChild(bol);
+        mostrados.set(codigo, bol);
+    }
+
+    function quitarBolita(codigo) {
+        if (!mostrados.has(codigo)) return;
+        const el = mostrados.get(codigo);
+        el.remove();
+        mostrados.delete(codigo);
+    }
+
+    // Listener de mensajes
+    window.addEventListener("message", (ev) => {
+        const data = ev.data;
+
+        // Responder al PING
+        if (data === "PING") {
+            window.opener?.postMessage("PONG", "*");
+            return;
+        }
+
+        // INIT 
+        if (data && typeof data === "object" && data.tipo === "INIT" && Array.isArray(data.datos)) {
+            // limpiar todo
+            mostrados.forEach((el, codigo) => el.remove());
+            mostrados.clear();
+
+            data.datos.forEach(codigo => {
+                // codigo es "B-14"
+                const letra = codigo.split("-")[0];
+                crearBolitaEnCol(letra, codigo);
+            });
+            return;
+        }
+
+        // MARK / UNMARK strings
+        if (typeof data === "string") {
+            if (data.startsWith("MARK:")) {
+                const codigo = data.slice(5);
+                const letra = codigo.split("-")[0];
+                crearBolitaEnCol(letra, codigo);
+                return;
+            }
+            if (data.startsWith("UNMARK:")) {
+                const codigo = data.slice(7);
+                quitarBolita(codigo);
+                return;
+            }
+            // por compatibilidad: si recibimos "B-14"
+            if (data.includes("-")) {
+                const letra = data.split("-")[0];
+                crearBolitaEnCol(letra, data);
+                return;
+            }
+        }
+    });
+  </script>
+</body>
+<div class="logo-expandido"></div>
+</html>
